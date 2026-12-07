@@ -32,7 +32,11 @@ else
 fi
 
 echo "Submitting $DMG for notarization..."
-SUBMIT_OUT="$(xcrun notarytool submit "$DMG" "${AUTH[@]}" --no-wait 2>&1)"
+if ! SUBMIT_OUT="$(xcrun notarytool submit "$DMG" "${AUTH[@]}" --no-wait 2>&1)"; then
+  echo "$SUBMIT_OUT" >&2
+  echo "notarytool submit failed (see output above)." >&2
+  exit 1
+fi
 echo "$SUBMIT_OUT"
 SUBMISSION_ID="$(echo "$SUBMIT_OUT" | grep -m1 '^  id:' | awk '{print $2}')"
 if [[ -z "$SUBMISSION_ID" ]]; then
