@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import signal
 import subprocess
 import time
@@ -94,6 +95,17 @@ def _pid_for_any_path(path: str) -> Optional[int]:
     )
 
 
+_SIZE_RE = re.compile(r"^\d+(\.\d+)?[BKMGTP]?$")
+
+
+def normalize_cache_max_size(value: Optional[str]) -> str:
+    """rclone size for --vfs-cache-max-size ("5G", "500M"); "" = rclone default (no limit)."""
+    v = (value or "").strip().upper()
+    if v and v != "OFF" and not _SIZE_RE.match(v):
+        raise ValueError("VFS cache max size must look like 500M, 5G or 1.5T (blank = no limit)")
+    return "" if v == "OFF" else v
+
+
 def upsert_mount(
     *,
     mount_id: Optional[str] = None,
@@ -103,7 +115,9 @@ def upsert_mount(
     path: str,
     mount_kind: str = "",
     vfs_cache_mode: str = "full",
+    vfs_cache_max_size: str = "",
 ) -> dict[str, Any]:
+    vfs_cache_max_size = normalize_cache_max_size(vfs_cache_max_size)
     st = load()
     prefs = st.get("prefs") or {}
     mount_kind = (mount_kind or prefs.get("default_mount_kind") or default_mount_kind()).lower()
@@ -141,6 +155,7 @@ def upsert_mount(
             "path": path,
             "mount_kind": mount_kind,
             "vfs_cache_mode": vfs_cache_mode or "full",
+            "vfs_cache_max_size": vfs_cache_max_size,
         }
     )
     save(st)
@@ -165,6 +180,7 @@ def bulk_add_from_paths(
     local_root: str = "~/CloudMount",
     mount_kind: str = "",
     vfs_cache_mode: str = "full",
+    vfs_cache_max_size: str = "",
     label_from: str = "basename",
 ) -> dict[str, Any]:
     """Create one mount per remote path (e.g. bucket/subfolder).
@@ -209,6 +225,7 @@ def bulk_add_from_paths(
             path=local,
             mount_kind=mount_kind,
             vfs_cache_mode=vfs_cache_mode,
+            vfs_cache_max_size=vfs_cache_max_size,
         )
         created.append(m)
         existing_remotes.add((host_id, rp))
@@ -388,6 +405,11 @@ def mount(mount_id: str) -> dict[str, Any]:
             "--poll-interval",
             "1m",
         ]
+        # Caps the local cache under ~/Library/Caches/rclone; files not yet
+        # uploaded are never evicted, so writes can still exceed it briefly.
+        max_size = m.get("vfs_cache_max_size") or ""
+        if max_size and mode in ("writes", "full"):
+            cmd += ["--vfs-cache-max-size", max_size]
         full_env = os.environ.copy()
         full_env.update(env)
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -539,6 +561,10 @@ def unmount(mount_id: str) -> dict[str, Any]:
         ):
             subprocess.run(args, capture_output=True)
             if not is_mounted(str(path)):
+                # `rclone nfsmount` runs its own NFS server, which outlives the
+                # OS unmount; left running it keeps sharing the VFS cache with
+                # the next mount of the same remote.
+                _kill_pid(our_pid)
                 return {"ok": True, "path": str(path)}
 
     _kill_pid(our_pid)
@@ -561,7 +587,10 @@ def _kill_pid(pid: int) -> None:
         return
     try:
         os.kill(pid, signal.SIGTERM)
-        time.sleep(0.5)
+        # Give rclone time to close cleanly before forcing it.
+        for _ in range(20):
+            time.sleep(0.5)
+            os.kill(pid, 0)
         os.kill(pid, signal.SIGKILL)
     except ProcessLookupError:
         pass

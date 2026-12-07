@@ -164,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
                     path=body["path"],
                     mount_kind=body.get("mount_kind") or "nfs",
                     vfs_cache_mode=body.get("vfs_cache_mode") or "full",
+                    vfs_cache_max_size=body.get("vfs_cache_max_size") or "",
                 )
                 _json_response(self, 200, {"ok": True, "mount": m})
                 return
@@ -184,13 +185,15 @@ class Handler(BaseHTTPRequestHandler):
                 _json_response(self, 200, {"ok": True, "results": mounts.unmount_all()})
                 return
             if path == "/api/mount/bulk":
-                # body: host_id, remote_paths[], local_root, mount_kind, vfs_cache_mode, label_from
+                # body: host_id, remote_paths[], local_root, mount_kind, vfs_cache_mode,
+                #       vfs_cache_max_size, label_from
                 r = mounts.bulk_add_from_paths(
                     host_id=body["host_id"],
                     remote_paths=list(body.get("remote_paths") or []),
                     local_root=body.get("local_root") or "~",
                     mount_kind=body.get("mount_kind") or "nfs",
                     vfs_cache_mode=body.get("vfs_cache_mode") or "full",
+                    vfs_cache_max_size=body.get("vfs_cache_max_size") or "",
                     label_from=body.get("label_from") or "basename",
                 )
                 _json_response(self, 200, r)

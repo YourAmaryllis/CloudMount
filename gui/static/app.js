@@ -247,6 +247,7 @@ function openMountDialog(m = null) {
   form.path.value = m?.path || "~/CloudMount/mount";
   form.mount_kind.value = m?.mount_kind || state?.prefs?.default_mount_kind || "nfs";
   form.vfs_cache_mode.value = m?.vfs_cache_mode || "full";
+  form.vfs_cache_max_size.value = m?.vfs_cache_max_size || "";
   const sel = form.host_id;
   sel.innerHTML = "";
   for (const h of state.hosts || []) {

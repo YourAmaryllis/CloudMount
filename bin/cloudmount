@@ -65,6 +65,12 @@ def main(argv: list[str] | None = None) -> int:
     ma.add_argument("--path", required=True)
     ma.add_argument("--kind", choices=["fuse", "nfs"], default="nfs")
     ma.add_argument("--vfs", default="full")
+    ma.add_argument("--vfs-cache-max-size", default="", help="e.g. 5G or 500M; blank = no limit")
+
+    ms = sub.add_parser("mount-set", help="Change cache settings of an existing mount (remount to apply)")
+    ms.add_argument("id")
+    ms.add_argument("--vfs", default=None, help="full | writes | minimal | off")
+    ms.add_argument("--vfs-cache-max-size", default=None, help="e.g. 5G or 500M; \"\" = no limit")
 
     mb = sub.add_parser(
         "mount-bulk",
@@ -185,6 +191,25 @@ def main(argv: list[str] | None = None) -> int:
             path=args.path,
             mount_kind=args.kind,
             vfs_cache_mode=args.vfs,
+            vfs_cache_max_size=args.vfs_cache_max_size,
+        )
+        _j(m)
+        return 0
+    if args.cmd == "mount-set":
+        cur = mounts.get_mount(args.id)
+        if not cur:
+            _j({"ok": False, "error": "Mount not found"})
+            return 1
+        m = mounts.upsert_mount(
+            mount_id=cur["id"],
+            label=cur.get("label") or cur["id"],
+            host_id=cur["host_id"],
+            remote_path=cur.get("remote_path") or "",
+            path=cur["path"],
+            mount_kind=cur.get("mount_kind") or "",
+            vfs_cache_mode=args.vfs if args.vfs is not None else cur.get("vfs_cache_mode") or "full",
+            vfs_cache_max_size=(args.vfs_cache_max_size if args.vfs_cache_max_size is not None
+                                else cur.get("vfs_cache_max_size") or ""),
         )
         _j(m)
         return 0

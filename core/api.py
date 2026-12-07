@@ -76,6 +76,7 @@ def status(light: bool = False) -> dict[str, Any]:
                 "path": m.get("path"),
                 "mount_kind": m.get("mount_kind"),
                 "vfs_cache_mode": m.get("vfs_cache_mode"),
+                "vfs_cache_max_size": m.get("vfs_cache_max_size") or "",
                 "mounted": m.get("mounted"),
             }
             for m in mlist

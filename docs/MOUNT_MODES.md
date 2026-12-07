@@ -58,9 +58,14 @@ Each mount stores roughly:
   "remote_path": "my-bucket/photos",
   "path": "~/CloudMount/photos",
   "mount_kind": "nfs",
-  "vfs_cache_mode": "full"
+  "vfs_cache_mode": "full",
+  "vfs_cache_max_size": "5G"
 }
 ```
+
+`vfs_cache_max_size` is passed as `--vfs-cache-max-size` when the cache mode is
+`writes` or `full`. Leave it empty for rclone's default (no limit). Files still
+waiting to upload are never evicted, so the cache can briefly exceed the cap.
 
 `mount_kind` is `fuse` or `nfs`. Default prefers **nfs** when both are enabled (less dependence on macFUSE).
 
