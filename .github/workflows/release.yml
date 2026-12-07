@@ -49,7 +49,7 @@ jobs:
   macos-dmg:
     name: macOS DMG
     needs: resolve-version
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       # Job-level env so `if:` conditions below can check `env.*` — step
       # `if:` conditions can't reference `secrets.*` directly.
